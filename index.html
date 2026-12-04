@@ -473,6 +473,373 @@ button {
     display: none;
   }
 }
+/* ===== TÉLÉPHONE (portrait) : mise en page en colonne plein écran ===== */
+@media (max-width: 1050px) and (orientation: portrait) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    background: #0f1115;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    padding: env(safe-area-inset-top, 0px) 0 0;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  /* Aperçu : en haut, taille fixe, centré */
+  .center {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 12px 0;
+    overflow: visible;
+  }
+
+  .stage {
+    height: 36dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .canvas-wrap {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .canvas-wrap canvas {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: 9 / 16;
+  }
+
+  #counter {
+    text-align: center;
+    font-size: 13px;
+    color: #9aa0ad;
+  }
+
+  /* Boutons principaux : grille compacte et tactile */
+  .toolbar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .toolbar button {
+    min-height: 44px;
+    padding: 6px 4px;
+    font-size: 14px;
+    border-radius: 12px;
+  }
+
+  #startBtn {
+    font-size: 15px;
+  }
+
+  #exportBtn,
+  #recordBtn {
+    font-size: 13px;
+  }
+
+  /* Options : une ligne compacte */
+  .options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    font-size: 13px;
+  }
+
+  .options label {
+    gap: 6px;
+  }
+
+  .options select {
+    min-height: 36px;
+    font-size: 13px;
+  }
+
+  #shareBtn {
+    min-height: 36px;
+    font-size: 13px;
+  }
+
+  /* Messages d'état : une seule ligne discrète */
+  .status {
+    font-size: 12px;
+    text-align: center;
+    color: #8c93a1;
+  }
+
+  #saveStatus {
+    display: none;
+  }
+
+  #resetSettingsBtn {
+    min-height: 34px;
+    padding: 4px 12px;
+    font-size: 13px;
+    align-self: center;
+    background: transparent;
+    border: 1px solid #343844;
+    color: #9aa0ad;
+  }
+
+  /* Zone de réglages : prend tout le reste de l'écran et défile */
+  .panels {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    margin-top: 8px;
+    padding: 0 12px calc(16px + env(safe-area-inset-bottom, 0px));
+    background: #161920;
+    border-top: 1px solid #262a33;
+    border-radius: 18px 18px 0 0;
+    box-sizing: border-box;
+  }
+
+  .tabs {
+    padding: 10px 0 8px;
+    margin: 0 -12px;
+    padding-left: 12px;
+    padding-right: 12px;
+    background: #161920;
+  }
+
+  .side details {
+    padding: 12px 14px 14px;
+    border-radius: 14px;
+  }
+
+  .side details .control {
+    margin-bottom: 14px;
+  }
+}
+/* ===== TÉLÉPHONE v4 : aperçu, barre d'action flottante, cartes ===== */
+@media (max-width: 1050px) and (orientation: portrait) {
+  html,
+  body {
+    height: auto;
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background: radial-gradient(120% 60% at 50% 0%, #1d1f3a 0%, #0c0d12 60%);
+  }
+
+  .app {
+    display: block;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px calc(118px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+  }
+
+  .center {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0;
+  }
+
+  /* Aperçu : grande carte lumineuse */
+  .stage {
+    height: 46dvh;
+    border-radius: 24px;
+    overflow: hidden;
+    background: #07080c;
+    border: 1px solid #2b2f3d;
+    box-shadow: 0 0 0 1px rgba(120, 110, 255, 0.12), 0 16px 40px rgba(60, 50, 160, 0.28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .canvas-wrap {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .canvas-wrap canvas {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: 9 / 16;
+  }
+
+  /* Compteur en pastille, à cheval sur le bas de l'aperçu */
+  #counter {
+    align-self: center;
+    margin-top: -32px;
+    position: relative;
+    z-index: 1;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #1b1e28;
+    border: 1px solid #2f3442;
+    font-size: 13px;
+    color: #d6d9e2;
+  }
+
+  /* Options dans une carte */
+  .options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 12px 14px;
+    background: #181b24;
+    border: 1px solid #2a2e3a;
+    border-radius: 18px;
+    font-size: 13px;
+  }
+
+  .options select {
+    min-height: 38px;
+    font-size: 13px;
+    border-radius: 12px;
+  }
+
+  #shareBtn {
+    min-height: 38px;
+    font-size: 13px;
+  }
+
+  .status {
+    font-size: 12px;
+    text-align: center;
+    color: #858c9b;
+  }
+
+  #gpuInfo:empty,
+  #saveStatus:empty {
+    display: none;
+  }
+
+  #resetSettingsBtn {
+    align-self: center;
+    min-height: 34px;
+    padding: 4px 14px;
+    font-size: 13px;
+    background: transparent;
+    border: 1px solid #2f3442;
+    color: #9aa0ad;
+    border-radius: 999px;
+  }
+
+  /* Barre d'action flottante en bas (icônes + bouton principal) */
+  .toolbar {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    z-index: 20;
+    display: grid;
+    grid-template-columns: 1fr 1fr 2.4fr 1fr 1fr;
+    gap: 8px;
+    align-items: center;
+    padding: 8px;
+    border-radius: 24px;
+    background: rgba(22, 25, 34, 0.9);
+    border: 1px solid #2f3442;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  .toolbar button {
+    min-height: 52px;
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    background: #2a2e3a;
+    color: #fff;
+    font-size: 0; /* texte masqué : l'icône ci-dessous le remplace (title = nom) */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .toolbar button::before {
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  #resetBtn { order: 1; }
+  #resetBtn::before { content: "↺"; }
+  #pauseBtn { order: 2; }
+  #pauseBtn::before { content: "❚❚"; font-size: 15px; }
+  #startBtn {
+    order: 3;
+    font-size: 16px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #7d6cff, #5a48e0);
+    box-shadow: 0 8px 22px rgba(98, 84, 217, 0.5);
+  }
+  #startBtn::before { content: "▶"; font-size: 14px; margin-right: 8px; }
+  #shuffleBtn { order: 4; background: #2d7a58; }
+  #shuffleBtn::before { content: "🎲"; }
+  #exportBtn { order: 5; background: #a8414f; }
+  #exportBtn::before { content: "⤓"; }
+
+  /* Réglages : onglets en pastilles, rubriques en cartes */
+  .panels {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+    margin-top: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .tabs {
+    margin: 0 0 12px;
+    padding: 5px;
+    gap: 4px;
+    background: #181b24;
+    border: 1px solid #2a2e3a;
+    border-radius: 18px;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+  }
+
+  .tab {
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: 13px;
+    background: transparent;
+    color: #9aa1b0;
+  }
+
+  .tab.active {
+    background: linear-gradient(135deg, #7d6cff, #5a48e0);
+    color: #fff;
+  }
+
+  .side details {
+    padding: 14px;
+    margin: 0 0 12px;
+    background: #181b24;
+    border: 1px solid #2a2e3a;
+    border-radius: 18px;
+  }
+}
 </style>
 </head>
 
@@ -497,7 +864,6 @@ button {
       <button id="resetBtn" class="secondary">Réinitialiser</button>
       <button id="shuffleBtn" class="shuffle" title="Nouvelle disposition aléatoire des trous">🎲 Mélanger</button>
       <button id="exportBtn" class="record" title="Vidéo MP4 à cadence fixe, compatible TikTok">Exporter MP4</button>
-      <button id="recordBtn" class="secondary" title="Enregistre en temps réel (peut saccader)">Enreg. direct</button>
     </div>
 
     <div class="options">
@@ -516,6 +882,7 @@ button {
       </label>
       <label><input id="effects" type="checkbox" checked> Effets</label>
       <label><input id="useGPU" type="checkbox" checked> GPU (WebGL)</label>
+      <button id="recordBtn" class="secondary" title="Enregistre en temps réel (peut saccader)">Enreg. direct</button>
       <button id="shareBtn" class="secondary" hidden>📤 Partager la vidéo</button>
     </div>
 
@@ -563,6 +930,11 @@ button {
 
     <details open>
       <summary>Trous</summary>
+
+      <div class="control">
+        <label>Trous par cercle <span id="holesValue">1</span></label>
+        <input id="holes" type="range" min="1" max="8" value="1">
+      </div>
 
       <div class="control">
         <label>Largeur du trou <span id="gapValue">90°</span></label>
@@ -785,6 +1157,7 @@ const cfg = {
   ballSize: 10,
   speed: 600,
   gap: 90,
+  holes: 1,                 // trous par cercle (1 = comportement d'origine)
   spacing: 7,
   stroke: 3,
   rotation: 8,
@@ -914,6 +1287,25 @@ function gapBaseForRing(index, time) {
 
 function gapAngleForRing(index, time = elapsed) {
   return gapBaseForRing(index, time);
+}
+
+// Arcs pleins d'un cercle : un trou = un seul arc, plusieurs trous =
+// autant d'arcs, répartis régulièrement autour du centre.
+function ringSegments(index) {
+  const holeAngle = gapAngleForRing(index);
+  const halfGap = cfg.gap * DEG / 2;
+  const holes = Math.max(1, Math.round(cfg.holes));
+  const step = TAU / holes;
+  const segments = [];
+
+  for (let k = 0; k < holes; k++) {
+    const start = holeAngle + k * step + halfGap;
+    const end = holeAngle + (k + 1) * step - halfGap;
+
+    if (end > start) segments.push([start, end]);
+  }
+
+  return segments;
 }
 
 // ======================================
@@ -1071,9 +1463,17 @@ function handleCrossing(index) {
   const angle = Math.atan2(ball.y, ball.x);
   const holeAngle = gapAngleForRing(index);
 
-  const difference = Math.abs(
-    angleDifference(angle, holeAngle)
-  );
+  // Écart au trou le plus proche (il peut y en avoir plusieurs).
+  const holes = Math.max(1, Math.round(cfg.holes));
+  const step = TAU / holes;
+  let difference = Infinity;
+
+  for (let k = 0; k < holes; k++) {
+    difference = Math.min(
+      difference,
+      Math.abs(angleDifference(angle, holeAngle + k * step))
+    );
+  }
 
   // Taille angulaire de la balle vue depuis le centre.
   const ballAngular = Math.asin(
@@ -1489,18 +1889,17 @@ function drawRing(index, active = false) {
   const holeAngle = gapAngleForRing(index);
   const halfGap = cfg.gap * DEG / 2;
 
-  const startAngle = holeAngle + halfGap;
-  const endAngle = holeAngle + TAU - halfGap;
-
   ctx.beginPath();
 
-  // Nouveau sous-chemin : aucun trait ne relie les extrémités.
-  ctx.moveTo(
-    CX + radius * Math.cos(startAngle),
-    CY + radius * Math.sin(startAngle)
-  );
+  // Nouveau sous-chemin pour chaque arc : aucun trait ne relie les arcs.
+  for (const [startAngle, endAngle] of ringSegments(index)) {
+    ctx.moveTo(
+      CX + radius * Math.cos(startAngle),
+      CY + radius * Math.sin(startAngle)
+    );
 
-  ctx.arc(CX, CY, radius, startAngle, endAngle, false);
+    ctx.arc(CX, CY, radius, startAngle, endAngle, false);
+  }
 
   ctx.lineCap = "butt";
 
@@ -1700,6 +2099,7 @@ uniform float uR0;
 uniform float uSp;
 uniform float uStroke;
 uniform float uHalfGap;
+uniform float uHoles;
 uniform float uTime;
 uniform float uRot;
 uniform float uOffset;
@@ -1759,10 +2159,18 @@ void main() {
     float dir = dat.b > 0.5 ? 1.0 : -1.0;
 
     float hole = base + dir * uRot * uTime + uOffset;
-    float a = mod(theta - hole + PI, TAU) - PI;
+    float slice = TAU / uHoles;
+
+    // Écart au trou le plus proche (plusieurs trous par cercle possibles).
+    float a = 10.0;
+    for (int k = 0; k < 12; k++) {
+      if (float(k) >= uHoles) break;
+      float ak = abs(mod(theta - (hole + float(k) * slice) + PI, TAU) - PI);
+      a = min(a, ak);
+    }
 
     // Bord du trou : coupe radiale, adoucie sur environ 1 pixel.
-    float edge = (abs(a) - uHalfGap) * r * uScale;
+    float edge = (a - uHalfGap) * r * uScale;
     cov *= clamp(edge + 0.5, 0.0, 1.0);
 
     if (cov <= 0.0) continue;
@@ -1785,7 +2193,7 @@ void main() {
 
 const GL_UNIFORMS = [
   "uCanvas", "uScale", "uCenter", "uH", "uLevel", "uShift", "uR0", "uSp",
-  "uStroke", "uHalfGap", "uTime", "uRot", "uOffset", "uCount", "uFullSpan",
+  "uStroke", "uHalfGap", "uHoles", "uTime", "uRot", "uOffset", "uCount", "uFullSpan",
   "uGradient", "uNear", "uMid", "uFar", "uSingle", "uBgTop", "uBgBottom",
   "uDataSize", "uData"
 ];
@@ -1980,6 +2388,7 @@ function renderRingsGPU(fullSpan) {
   gl.uniform1f(u.uSp, cfg.spacing * cfg.zoom);
   gl.uniform1f(u.uStroke, cfg.stroke);
   gl.uniform1f(u.uHalfGap, cfg.gap * DEG / 2);
+  gl.uniform1f(u.uHoles, Math.max(1, Math.round(cfg.holes)));
   gl.uniform1f(u.uTime, elapsed);
   gl.uniform1f(u.uRot, cfg.rotation * DEG);
   gl.uniform1f(u.uOffset, cfg.offset * DEG);
@@ -2046,13 +2455,10 @@ function drawRingsCPU(fullSpan) {
 
     for (let i = c0; i <= c1; i++) {
       const radius = ringRadius(i);
-      const holeAngle = gapAngleForRing(i);
 
-      added += addArcCulled(
-        radius,
-        holeAngle + halfGap,
-        holeAngle + TAU - halfGap
-      );
+      for (const [startAngle, endAngle] of ringSegments(i)) {
+        added += addArcCulled(radius, startAngle, endAngle);
+      }
     }
 
     if (added === 0) continue;
@@ -3678,6 +4084,7 @@ bindRange("centerRadius", "centerRadius", "centerRadiusValue");
 bindRange("drift", "drift", "driftValue", v => v + "°");
 bindRange("jitter", "jitter", "jitterValue", v => v + "°");
 bindRange("gap", "gap", "gapValue", v => v + "°");
+bindRange("holes", "holes", "holesValue", v => v);
 bindRange("spacing", "spacing", "spacingValue");
 bindRange("stroke", "stroke", "strokeValue");
 bindRange("rotation", "rotation", "rotationValue", v => v + "°/s");
