@@ -1084,6 +1084,43 @@ button {
     </details>
 
     <details open>
+      <summary>Synchro</summary>
+
+      <div class="control">
+        <label>Mode</label>
+        <select id="syncMode">
+          <option value="off" selected>Désactivée</option>
+          <option value="holes">Trous qui anticipent</option>
+          <option value="full">Trous + vitesse (expérimental)</option>
+        </select>
+      </div>
+
+      <div class="control">
+        <label><span>Kick / basses</span><input id="syncKick" type="checkbox" checked></label>
+      </div>
+
+      <div class="control">
+        <label><span>Percussions</span><input id="syncPerc" type="checkbox" checked></label>
+      </div>
+
+      <div class="control">
+        <label><span>Drop</span><input id="syncDrop" type="checkbox" checked></label>
+      </div>
+
+      <div class="control">
+        <label>Sensibilité <span id="syncSensitivityValue">5</span></label>
+        <input id="syncSensitivity" type="range" min="1" max="10" value="5">
+      </div>
+
+      <div class="control">
+        <label>Décalage audio <span id="syncLatencyValue">0 ms</span></label>
+        <input id="syncLatency" type="range" min="-300" max="300" step="5" value="0">
+      </div>
+
+      <div class="status" id="syncInfo" style="text-align:left; margin-top:4px;">Ajoute une musique pour synchroniser sur les événements</div>
+    </details>
+
+    <details open>
       <summary>Musique</summary>
 
       <div class="control">
@@ -1158,6 +1195,12 @@ const cfg = {
   speed: 600,
   gap: 90,
   holes: 1,                 // trous par cercle (1 = comportement d'origine)
+  syncMode: "off",          // off | holes | full
+  syncKick: true,
+  syncPerc: true,
+  syncDrop: true,
+  syncSensitivity: 5,
+  syncLatency: 0,           // ms : anticipation pour compenser la sortie audio
   spacing: 7,
   stroke: 3,
   rotation: 8,
@@ -1281,7 +1324,7 @@ function gapBaseForRing(index, time) {
     ringOffsets[index] +
     (ringLocal[index] || 0) * cfg.drift * DEG +
     (ringJitter[index] || 0) * cfg.jitter * DEG +
-    (ringDirections[index] || 1) * cfg.rotation * DEG * time
+    (ringDirections[index] || 1) * rotPhase
   );
 }
 
@@ -1407,6 +1450,7 @@ function resetSimulation(keepLayout) {
 
   level = 0;
   elapsed = 0;
+  resetSyncState();
   shift = 0;
   shiftVel = 0;
   crossFlash = 0;
@@ -1579,14 +1623,342 @@ function simRandomRange(min, max) {
   return min + simRandom() * (max - min);
 }
 
-// Un pas de simulation : d'abord la correction des trous, puis la balle.
+// Un pas de simulation : d'abord la rotation des trous (et la synchro
+// si elle est active), puis la balle.
 function simStep(dt) {
+  if (syncActive()) {
+    updateSync(dt);
+  } else {
+    rotRate = cfg.rotation * DEG;
+    ballSpeed = cfg.speed;
+  }
+
+  rotPhase += rotRate * dt;
   updatePhysics(dt);
   elapsed += dt;
 }
 
+// ======================================
+// SYNCHRONISATION : TROUS ET MUSIQUE
+// ======================================
+// La balle suit une ligne droite entre deux impacts sur le bord de
+// l'anneau actif : on sait donc à l'avance où et quand elle touchera.
+// On ajuste la rotation des trous pour qu'un trou soit là à l'impact.
+// En mode « Trous + vitesse », on ajuste aussi doucement la vitesse de la
+// balle pour que l'impact tombe sur un événement musical. Les variations
+// sont limitées en accélération : pas de téléportation ni de collision forcée.
+
+const SYNC_MIN_LEAD = 0.25;        // s : pas de cible plus proche que ça
+const SYNC_MIN_SPEED = 0.6;        // vitesse min de la balle (x vitesse réglée)
+const SYNC_MAX_SPEED = 1.6;        // vitesse max de la balle (x vitesse réglée)
+const SYNC_TOLERANCE = 0.02;       // s : avance tolérée avant un événement
+
+let rotPhase = 0;                  // rotation commune des anneaux (rad)
+let rotRate = 0;                   // vitesse de cette rotation (rad/s)
+let ballSpeed = cfg.speed;         // vitesse courante de la balle
+let syncFlux = null;               // analyse de la musique (énergies et flux)
+let syncAll = [];                  // événements détectés [{ t, type }], t en s de musique
+let syncTargets = [];              // événements retenus selon les réglages
+
+function syncActive() {
+  return cfg.syncMode !== "off";
+}
+
+function resetSyncState() {
+  rotPhase = 0;
+  rotRate = cfg.rotation * DEG;
+  ballSpeed = cfg.speed;
+}
+
+// Instant d'un événement musical, en temps de simulation.
+function eventSimTime(ev) {
+  return ev.t - cfg.musicOffset - cfg.syncLatency / 1000;
+}
+
+// Premier événement dont l'instant est >= time (les événements sont triés).
+function firstTargetAfter(time) {
+  let lo = 0;
+  let hi = syncTargets.length;
+
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+
+    if (eventSimTime(syncTargets[mid]) < time) lo = mid + 1;
+    else hi = mid;
+  }
+
+  return lo;
+}
+
+// Où et quand la balle touchera le bord de l'anneau actif, si elle
+// continue en ligne droite (son rebond éventuel n'est pas encore connu).
+function predictImpact(R) {
+  const speed = Math.hypot(ball.vx, ball.vy);
+
+  if (speed <= 0) return null;
+
+  const ux = ball.vx / speed;
+  const uy = ball.vy / speed;
+  const b = ball.x * ux + ball.y * uy;
+  const c = ball.x * ball.x + ball.y * ball.y - R * R;
+  const disc = b * b - c;
+
+  if (disc < 0) return null;
+
+  const d = -b + Math.sqrt(disc);
+
+  if (d <= 0) return null;
+
+  const px = ball.x + ux * d;
+  const py = ball.y + uy * d;
+
+  return { d, angle: Math.atan2(py, px) };
+}
+
+// Écart signé à l'angle de trou le plus proche (les trous sont répartis
+// régulièrement, donc l'écart se répète tous les "step" radians).
+function wrapToStep(x, step) {
+  return x - step * Math.round(x / step);
+}
+
+// Instant (temps de simulation) du prochain événement retenu, ou null.
+function nextTargetSimTime() {
+  const i = firstTargetAfter(elapsed + SYNC_MIN_LEAD);
+
+  return i < syncTargets.length ? eventSimTime(syncTargets[i]) : null;
+}
+
+// Correction progressive : vitesse de balle (mode « full ») et rotation
+// des trous, pour que le trou le plus proche soit sur l'impact prévu.
+function updateSync(dt) {
+  const dir = ringDirections[level] || 1;
+  const natural = cfg.rotation * DEG;
+  const cap = Math.max(Math.abs(natural), 0.5 * DEG);
+  const maxRotAccel = 6 * cap;                 // rad/s²
+  const maxSpeedStep = cfg.speed * 1.5 * dt;   // variation max de vitesse par pas
+  const holes = Math.max(1, Math.round(cfg.holes));
+  const step = TAU / holes;
+
+  const hit = predictImpact(baseRadius(level));
+
+  if (!hit) {
+    rotRate += clamp(natural - rotRate, -maxRotAccel * dt, maxRotAccel * dt);
+    ballSpeed += clamp(cfg.speed - ballSpeed, -maxSpeedStep, maxSpeedStep);
+    return;
+  }
+
+  let wantSpeed = cfg.speed;
+  let aim = hit.angle;
+
+  if (cfg.syncMode === "full") {
+    const target = nextTargetSimTime();
+
+    if (target !== null) {
+      const arrival = elapsed + hit.d / ballSpeed;
+
+      if (arrival < target - SYNC_TOLERANCE) {
+        // Impact trop tôt : le trou se place à côté de la balle, elle
+        // rebondit normalement et on attend le bon moment.
+        aim = hit.angle + step / 2;
+      } else {
+        // Impact voulu : le trou est sur la balle et la vitesse est réglée
+        // pour arriver exactement à l'instant de l'événement.
+        const s = hit.d / (target - elapsed);
+        wantSpeed = clamp(s, cfg.speed * SYNC_MIN_SPEED, cfg.speed * SYNC_MAX_SPEED);
+      }
+    }
+  }
+
+  ballSpeed += clamp(wantSpeed - ballSpeed, -maxSpeedStep, maxSpeedStep);
+
+  // Temps avant l'impact à la vitesse actuelle, et écart à rattraper.
+  const tau = Math.max(0.02, hit.d / ballSpeed);
+  const error = wrapToStep(aim - gapAngleForRing(level), step);
+
+  // Vitesse de rotation qui amène le trou sur l'impact, choisie la plus
+  // proche de la rotation normale.
+  const desired = dir * error / tau;
+  const k = Math.round((natural - desired) * tau / (dir * step));
+  const target = clamp(desired + k * dir * step / tau, -4 * cap, 4 * cap);
+
+  rotRate += clamp(target - rotRate, -maxRotAccel * dt, maxRotAccel * dt);
+}
+
+// ======================================
+// ANALYSE DE LA MUSIQUE
+// ======================================
+// Énergie basse fréquence (kick, basses), haute fréquence (percussions)
+// et montées d'énergie soutenues (drop), à partir du fichier chargé.
+
+function analyzeMusic(buffer) {
+  try {
+    const sr = buffer.sampleRate;
+    const n = buffer.length;
+    const chans = buffer.numberOfChannels;
+    const hop = Math.max(1, Math.round(sr * 0.01));
+    const frames = Math.floor(n / hop);
+    const lowE = new Float64Array(frames);
+    const highE = new Float64Array(frames);
+    const aLow = 1 - Math.exp(-2 * Math.PI * 150 / sr);
+    const aHigh = 1 - Math.exp(-2 * Math.PI * 2000 / sr);
+    const data = [];
+    let yLow = 0;
+    let yHigh = 0;
+
+    for (let c = 0; c < chans; c++) data.push(buffer.getChannelData(c));
+
+    for (let f = 0; f < frames; f++) {
+      let sLow = 0;
+      let sHigh = 0;
+      const start = f * hop;
+
+      for (let i = start; i < start + hop; i++) {
+        let x = 0;
+
+        for (let c = 0; c < chans; c++) x += data[c][i];
+
+        x /= chans;
+        yLow += aLow * (x - yLow);
+        yHigh += aHigh * (x - yHigh);
+
+        const hi = x - yHigh;
+
+        sLow += yLow * yLow;
+        sHigh += hi * hi;
+      }
+
+      lowE[f] = sLow / hop;
+      highE[f] = sHigh / hop;
+    }
+
+    syncFlux = {
+      hopSec: hop / sr,
+      lowE,
+      lowFlux: fluxOf(lowE),
+      highFlux: fluxOf(highE)
+    };
+  } catch (error) {
+    syncFlux = null;
+  }
+
+  rebuildSyncEvents();
+}
+
+// Montée d'énergie d'une trame à la suivante, en échelle logarithmique.
+function fluxOf(energy) {
+  let peak = 0;
+
+  for (let f = 0; f < energy.length; f++) peak = Math.max(peak, energy[f]);
+
+  const floor = peak * 1e-4;
+  const flux = new Float64Array(energy.length);
+
+  for (let f = 1; f < energy.length; f++) {
+    if (energy[f] < floor) continue;
+
+    flux[f] = Math.max(0, Math.log(energy[f] + 1e-12) - Math.log(energy[f - 1] + 1e-12));
+  }
+
+  return flux;
+}
+
+// Pics de montée au-dessus de la moyenne locale (sensibilité 1 à 10).
+function detectOnsets(flux, hopSec, sens) {
+  const frames = flux.length;
+  const win = Math.round(0.5 / hopSec);
+  const factor = 3.4 - 0.2 * sens;
+  const minGap = Math.round(0.12 / hopSec);
+  const prefix = new Float64Array(frames + 1);
+
+  for (let f = 0; f < frames; f++) prefix[f + 1] = prefix[f] + flux[f];
+
+  const out = [];
+  let last = -1e9;
+
+  for (let f = 1; f < frames - 1; f++) {
+    const a = Math.max(0, f - win);
+    const b = Math.min(frames, f + win + 1);
+    const mean = (prefix[b] - prefix[a]) / (b - a);
+    const v = flux[f];
+
+    if (v < 0.15) continue;
+    if (v <= mean * factor) continue;
+    if (v < flux[f - 1] || v < flux[f + 1]) continue;
+    if (f - last < minGap) continue;
+
+    last = f;
+    out.push(f * hopSec);
+  }
+
+  return out;
+}
+
+// Drop approximatif : énergie basse récente (0,5 s) nettement plus forte
+// que les 4 secondes précédentes, au plus un drop toutes les 8 secondes.
+function detectDrops(energy, hopSec, sens) {
+  const frames = energy.length;
+  const recent = Math.round(0.5 / hopSec);
+  const before = Math.round(4 / hopSec);
+  const threshold = 1.8 + 0.12 * (10 - sens);
+  const minGap = Math.round(8 / hopSec);
+  const prefix = new Float64Array(frames + 1);
+
+  for (let f = 0; f < frames; f++) prefix[f + 1] = prefix[f] + energy[f];
+
+  const out = [];
+  let last = -1e9;
+
+  for (let f = before; f < frames; f++) {
+    const recentMean = (prefix[f + 1] - prefix[f + 1 - recent]) / recent;
+    const prevMean = (prefix[f + 1 - recent] - prefix[f + 1 - before]) / (before - recent);
+
+    if (prevMean <= 0) continue;
+    if (recentMean < prevMean * threshold) continue;
+    if (f - last < minGap) continue;
+
+    last = f;
+    out.push(f * hopSec);
+  }
+
+  return out;
+}
+
+// Recalcule les événements détectés et ceux retenus par les réglages.
+function rebuildSyncEvents() {
+  syncAll = [];
+
+  if (syncFlux) {
+    const sens = cfg.syncSensitivity;
+    const kicks = detectOnsets(syncFlux.lowFlux, syncFlux.hopSec, sens).map(t => ({ t, type: "kick" }));
+    const percs = detectOnsets(syncFlux.highFlux, syncFlux.hopSec, sens).map(t => ({ t, type: "perc" }));
+    const drops = detectDrops(syncFlux.lowE, syncFlux.hopSec, sens).map(t => ({ t, type: "drop" }));
+
+    syncAll = kicks.concat(percs, drops).sort((a, b) => a.t - b.t);
+  }
+
+  syncTargets = syncAll.filter(ev =>
+    (ev.type === "kick" && cfg.syncKick) ||
+    (ev.type === "perc" && cfg.syncPerc) ||
+    (ev.type === "drop" && cfg.syncDrop)
+  );
+
+  updateSyncInfo();
+}
+
+function updateSyncInfo() {
+  const el = document.getElementById("syncInfo");
+
+  if (!el) return;
+
+  if (!syncFlux) {
+    el.textContent = "Ajoute une musique pour synchroniser sur les événements";
+  } else {
+    el.textContent = syncTargets.length + " événements suivis sur " + syncAll.length + " détectés";
+  }
+}
+
 function updatePhysics(dt) {
-  const distanceToTravel = cfg.speed * dt;
+  const distanceToTravel = ballSpeed * dt;
 
   const maxStep = Math.max(
     0.35,
@@ -1632,8 +2004,8 @@ function updatePhysics(dt) {
     const speed = Math.hypot(ball.vx, ball.vy);
 
     if (speed > 0) {
-      ball.vx = ball.vx / speed * cfg.speed;
-      ball.vy = ball.vy / speed * cfg.speed;
+      ball.vx = ball.vx / speed * ballSpeed;
+      ball.vy = ball.vy / speed * ballSpeed;
     }
   }
 }
@@ -2102,6 +2474,7 @@ uniform float uHalfGap;
 uniform float uHoles;
 uniform float uTime;
 uniform float uRot;
+uniform float uPhase;
 uniform float uOffset;
 uniform float uCount;
 uniform float uFullSpan;
@@ -2158,7 +2531,7 @@ void main() {
     float base = (hi * 256.0 + lo) / 65535.0 * TAU;
     float dir = dat.b > 0.5 ? 1.0 : -1.0;
 
-    float hole = base + dir * uRot * uTime + uOffset;
+    float hole = base + dir * uPhase + uOffset;
     float slice = TAU / uHoles;
 
     // Écart au trou le plus proche (plusieurs trous par cercle possibles).
@@ -2193,7 +2566,7 @@ void main() {
 
 const GL_UNIFORMS = [
   "uCanvas", "uScale", "uCenter", "uH", "uLevel", "uShift", "uR0", "uSp",
-  "uStroke", "uHalfGap", "uHoles", "uTime", "uRot", "uOffset", "uCount", "uFullSpan",
+  "uStroke", "uHalfGap", "uHoles", "uTime", "uRot", "uPhase", "uOffset", "uCount", "uFullSpan",
   "uGradient", "uNear", "uMid", "uFar", "uSingle", "uBgTop", "uBgBottom",
   "uDataSize", "uData"
 ];
@@ -2391,6 +2764,7 @@ function renderRingsGPU(fullSpan) {
   gl.uniform1f(u.uHoles, Math.max(1, Math.round(cfg.holes)));
   gl.uniform1f(u.uTime, elapsed);
   gl.uniform1f(u.uRot, cfg.rotation * DEG);
+  gl.uniform1f(u.uPhase, rotPhase);
   gl.uniform1f(u.uOffset, cfg.offset * DEG);
   gl.uniform1f(u.uCount, cfg.count);
   gl.uniform1f(u.uFullSpan, fullSpan);
@@ -4085,6 +4459,26 @@ bindRange("drift", "drift", "driftValue", v => v + "°");
 bindRange("jitter", "jitter", "jitterValue", v => v + "°");
 bindRange("gap", "gap", "gapValue", v => v + "°");
 bindRange("holes", "holes", "holesValue", v => v);
+
+document.getElementById("syncMode").addEventListener("change", e => {
+  cfg.syncMode = e.target.value;
+  updateSyncInfo();
+});
+
+["syncKick", "syncPerc", "syncDrop"].forEach(id => {
+  document.getElementById(id).addEventListener("change", e => {
+    cfg[id] = e.target.checked;
+    rebuildSyncEvents();
+  });
+});
+
+document.getElementById("syncSensitivity").addEventListener("input", e => {
+  cfg.syncSensitivity = Number(e.target.value);
+  document.getElementById("syncSensitivityValue").textContent = cfg.syncSensitivity;
+  rebuildSyncEvents();
+});
+
+bindRange("syncLatency", "syncLatency", "syncLatencyValue", v => v + " ms");
 bindRange("spacing", "spacing", "spacingValue");
 bindRange("stroke", "stroke", "strokeValue");
 bindRange("rotation", "rotation", "rotationValue", v => v + "°/s");
@@ -4151,6 +4545,7 @@ document.getElementById("musicFile").addEventListener("change", async e => {
   try {
     const data = await file.arrayBuffer();
     musicBuffer = await audioCtx.decodeAudioData(data);
+    analyzeMusic(musicBuffer);
 
     const minutes = Math.floor(musicBuffer.duration / 60);
     const seconds = Math.round(musicBuffer.duration % 60);
